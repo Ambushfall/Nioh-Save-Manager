@@ -1,87 +1,211 @@
 #include "stdafx.h"
 #include "io.h"
 #include "SaveEditor.h"
+#include <iostream>
 #include <string>
+#include <vector>
+#include <filesystem>
+#include <algorithm>
+#include <map>
 
-bool argument_exists(std::string arg, int argc, char** argv, int& idx) {
-	for (int i = 1; i < argc; i++) {
-		if (std::string(argv[i]) == arg) {
-			idx = i;
-			return true;
-		}
-	}
-	return false;
+namespace fs = std::filesystem;
+
+// 1. Define Migration Modes
+enum class MigrationMode {
+	EPIC_TO_STEAM = 1,
+	STEAM_TO_EPIC = 2,
+	EXIT = 0,
+	INVALID = -1
+};
+
+// Create a mapping from Color enum values to corresponding
+// strings
+std::map<MigrationMode, std::string> ModeToString = { { MigrationMode::EPIC_TO_STEAM, "Epic to Steam" },
+									 { MigrationMode::STEAM_TO_EPIC, "Steam to Epic" },
+									 { MigrationMode::EXIT, "Exit" } };
+
+// Function to convert a Color enum value to its string
+// representation
+std::string enumToString(MigrationMode mode)
+{
+	return ModeToString[mode];
 }
 
-int main(int argc, char* argv[]){
-	// TODO:: Set up basic Args prompt
-	// Epic => Steam
-	// Steam => Epic
-	// %USERPROFILE%\Documents\KoeiTecmo\NIOH\SaveData ? => long(epic) || short(steam) => N*Folders
-	// EachFolder => Assign ID and Scan for prompt
-	// OnEnd => Create folder in outputDir named SAVEDATA[LargestAvailableFolderID + 1]
-	// TODO: Reduce scanlines for waiting on Enter, no need for it, we are handling everything internally now.
-	printf_s("Save Migration Tool (Epic/Steam)\n");
-	printf("Developed for Nioh 1\n");
-	printf("\n");
-	printf("----------------------------------------------\n\n");
+const MigrationMode MigrationModeVector[] = { MigrationMode::EXIT, MigrationMode::EPIC_TO_STEAM, MigrationMode::STEAM_TO_EPIC };
 
-	SaveEditor* se;
-	std::string file_prefix = "decr_";
 
-	if(argc==2){
-		se = new SaveEditor(std::string(argv[1]));
-		se->store_save_file(std::string(argv[1]), file_prefix);
-		printf("Success!\n\nPress Enter To Exit...\n");
-		std::cin.ignore();
-		return 0;
+struct SaveSlot {
+	int index;
+	fs::path folder_path;
+};
+#pragma warning(disable: 4996)
+// --- Helper Functions ---
+std::string get_base_path() {
+	const char* user_profile = std::getenv("USERPROFILE");
+	if (!user_profile) return "";
+	return (fs::path(user_profile) / "Documents" / "KoeiTecmo" / "NIOH" / "Savedata").string();
+}
+
+std::pair<std::string, std::string> find_ids(const std::string& base_path) {
+	std::string sid = "", eid = "";
+	if (!fs::exists(base_path)) return { sid, eid };
+	for (const auto& entry : fs::directory_iterator(base_path)) {
+		if (!entry.is_directory()) continue;
+		std::string name = entry.path().filename().string();
+		if (std::all_of(name.begin(), name.end(), ::isdigit)) sid = name;
+		else if (name.length() > 20) eid = name;
 	}
+	return { sid, eid };
+}
 
-	int idx = 0;
-
-	if (argument_exists("-i", argc, argv, idx)) {
-		se = new SaveEditor(std::string(argv[idx+1]));
-	}
-	else {
-		printf("No input file given. Use \"-h\" for help. \n\nPress Enter To Exit...\n");
-		std::cin.ignore();
-		return 0;
-	}
-
-	std::string out_path = argv[idx + 1];
-	if (argument_exists("-o", argc, argv, idx)) {
-		out_path = std::string(argv[idx + 1]);
-		file_prefix = "";
-	}
-
-	if (argument_exists("-cs", argc, argv, idx)) {
-		//This test looks a bit odd because the file get's automatically decrypted in the SaveEditor constructor
-		if (se->is_encrypted()) {
-			printf("-cs can only be used on encrypted save files \n\nPress Enter To Exit...\n");
-			std::cin.ignore();
-			return 1;
+std::vector<SaveSlot> scan_slots(fs::path platform_path) {
+	std::vector<SaveSlot> slots;
+	if (!fs::exists(platform_path)) return slots;
+	for (const auto& entry : fs::directory_iterator(platform_path)) {
+		std::string name = entry.path().filename().string();
+		if (name.find("SAVEDATA") == 0 && name.length() > 8) {
+			try {
+				int idx = std::stoi(name.substr(8));
+				slots.push_back({ idx, entry.path() });
+			}
+			catch (...) {}
 		}
-		se->set_disable_integrity_check_flags();
-		printf("Disabled integrity checks.\n");
 	}
-	if (argument_exists("-sid", argc, argv, idx)) {
-		//This test looks a bit odd because the file get's automatically decrypted in the SaveEditor constructor
-		if (se->is_encrypted()) {
-			printf("-sid can only be used on encrypted save files \n\nPress Enter To Exit...\n");
-			std::cin.ignore();
-			return 1;
-		}
-		int sid = std::stoi(std::string(argv[idx + 1]));
-		se->transfer_to_steam_account(sid);
-		se->encrypt();
-		se->store_save_file(out_path, file_prefix);
-		printf("Transfered save file to SteamID %d.\n",sid);
-	}
+	std::sort(slots.begin(), slots.end(), [](const SaveSlot& a, const SaveSlot& b) { return a.index < b.index; });
+	return slots;
+}
 
-	se->store_save_file(out_path, file_prefix);
-	printf("Success! \n\nPress Enter To Exit...\n");
+MigrationMode get_user_choice() {
+	std::cout << "Enter a number from the selection: ";
+	std::string input;
+	std::getline(std::cin, input);
+	try {
+		int choice = std::stoi(input);
+		return static_cast<MigrationMode>(choice);
+	}
+	catch (...) { return MigrationMode::INVALID; }
+}
+
+// --- Main Migration Logic ---
+
+int main() {
+	printf("Nioh Save Migration Tool\n========================\n");
+
+	std::string base = get_base_path();
+	auto [sid, eid] = find_ids(base);
+
+	printf("Detected SteamID: %s\nDetected EpicID:  %s\n\n", sid.c_str(), eid.c_str());
 	
-	std::cin.ignore();
+	for (MigrationMode mod : MigrationModeVector) {
+		printf("[%d] %s\n", static_cast<int>(mod), enumToString(mod).c_str());
+	}
+	
+
+	MigrationMode mode = get_user_choice();
+	if (mode == MigrationMode::EXIT) return 0;
+
+	try {
+		switch (mode) {
+		case MigrationMode::EPIC_TO_STEAM: {
+			printf("\n[Mode] Epic -> Steam\n");
+			fs::path src_root = fs::path(base) / eid;
+			fs::path dst_root = fs::path(base) / sid;
+
+			auto source_slots = scan_slots(src_root);
+			if (source_slots.empty()) { printf("No Epic saves found.\n"); break; }
+
+			// 1. User selects Epic Slot
+			for (const auto& s : source_slots) printf("[%d] %s\n", s.index, s.folder_path.filename().string().c_str());
+			printf("Select Epic slot to migrate: ");
+			int idx; std::cin >> idx;
+
+			auto it = std::find_if(source_slots.begin(), source_slots.end(), [idx](const SaveSlot& s) { return s.index == idx; });
+			if (it == source_slots.end()) break;
+
+			// 2. Slot Automation: Target next Steam index
+			auto target_slots = scan_slots(dst_root);
+			int max_idx = -1;
+			for (const auto& s : target_slots) if (s.index > max_idx) max_idx = s.index;
+
+			char folder_name[16];
+			sprintf_s(folder_name, "SAVEDATA%02d", max_idx + 1);
+			fs::path final_path = dst_root / folder_name / "SAVEDATA.BIN";
+			fs::create_directories(dst_root / folder_name);
+
+			// 3. Process: Decrypt Epic -> Set SteamID -> Save to Steam
+			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
+			SaveEditor se(source_file);
+			se.set_disable_integrity_check_flags();
+
+			int steam_id_int = std::stoi(sid); // Fix for E0461
+			se.transfer_to_steam_account(steam_id_int);
+
+			se.store_save_file(final_path.string(), "");
+			printf("Success! Migrated to Steam folder: %s\n", folder_name);
+			break;
+		}
+
+		case MigrationMode::STEAM_TO_EPIC: {
+			printf("\n[Mode] Steam -> Epic\n");
+			fs::path src_root = fs::path(base) / sid;
+			fs::path dst_root = fs::path(base) / eid;
+
+			auto source_slots = scan_slots(src_root);
+			if (source_slots.empty()) { printf("No Steam saves found.\n"); break; }
+
+			// 1. User selects Steam Slot
+			for (const auto& s : source_slots) printf("[%d] %s\n", s.index, s.folder_path.filename().string().c_str());
+			printf("Select Steam slot to migrate: ");
+			int idx; std::cin >> idx;
+
+			auto it = std::find_if(source_slots.begin(), source_slots.end(), [idx](const SaveSlot& s) { return s.index == idx; });
+			if (it == source_slots.end()) break;
+
+			// 2. Slot Automation: Target next Epic index
+			auto target_slots = scan_slots(dst_root);
+			int max_idx = -1;
+			for (const auto& s : target_slots) if (s.index > max_idx) max_idx = s.index;
+
+			char folder_name[16];
+			sprintf_s(folder_name, "SAVEDATA%02d", max_idx + 1);
+			fs::path final_path = dst_root / folder_name / "SAVEDATA.BIN";
+			fs::create_directories(dst_root / folder_name);
+
+			// 3. Process: Decrypt -> Patch Epic ID -> Re-encrypt -> Patch Header
+			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
+			SaveEditor se(source_file);
+			se.set_disable_integrity_check_flags();
+			se.store_save_file(std::string("temp.bin"), "");
+
+			std::fstream f("temp.bin", std::ios::in | std::ios::out | std::ios::binary);
+			if (f.is_open()) {
+				f.seekp(0x80);
+				char buf[32] = { 0 };
+				memcpy(buf, eid.c_str(), std::min(eid.length(), (size_t)31));
+				f.write(buf, 32);
+				f.close();
+			}
+
+			SaveEditor se_enc(std::string("temp.bin"));
+			se_enc.encrypt();
+			se_enc.store_save_file(final_path.string(), "");
+
+			std::fstream f2(final_path, std::ios::in | std::ios::out | std::ios::binary);
+			if (f2.is_open()) {
+				f2.seekp(0x10);
+				unsigned char fix[] = { 0x0B, 0x3B, 0xCD, 0x78 };
+				f2.write((char*)fix, 4);
+				f2.close();
+			}
+			fs::remove("temp.bin");
+			printf("Success! Migrated to Epic folder: %s\n", folder_name);
+			break;
+		}
+		}
+	}
+	catch (const std::exception& e) { printf("\nError: %s\n", e.what()); }
+
+	printf("\nPress Enter to exit...");
+	std::cin.ignore(); std::cin.get();
 	return 0;
 }
-
