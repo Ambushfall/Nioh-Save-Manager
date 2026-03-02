@@ -14,29 +14,17 @@ bool argument_exists(std::string arg, int argc, char** argv, int& idx) {
 }
 
 int main(int argc, char* argv[]){
-
-	printf("----------------------------------------------\n");
-	printf("Nioh Savedata decryption/encryption tool by B3.\n");
-	printf("Tool version: 1.3\n");
-	printf("Developed for game version 1.21.02\n");
+	// TODO:: Set up basic Args prompt
+	// Epic => Steam
+	// Steam => Epic
+	// %USERPROFILE%\Documents\KoeiTecmo\NIOH\SaveData ? => long(epic) || short(steam) => N*Folders
+	// EachFolder => Assign ID and Scan for prompt
+	// OnEnd => Create folder in outputDir named SAVEDATA[LargestAvailableFolderID + 1]
+	// TODO: Reduce scanlines for waiting on Enter, no need for it, we are handling everything internally now.
+	printf_s("Save Migration Tool (Epic/Steam)\n");
+	printf("Developed for Nioh 1\n");
 	printf("\n");
-	printf("Use \"-h\" for help.\n");
 	printf("----------------------------------------------\n\n");
-
-	if (argc == 1 || std::string(argv[1]) == "-h") {
-		printf("The tool will automatically detect if the given input file is encrypted or decrypted.\n");
-		printf("If no other inputs than the save file is given than only simple de/encryption is performed.\n\n");
-
-		printf("Advanced options:\n");
-		printf("-i [file_path]  : Path to Nioh input file\n");
-		printf("-o [file_name]  : Output file name\n");
-		printf("-cs             : Disables save file integrity checks. If this flag is set the save file will be modified in a way that prevents integrity checking at run time. Use this is you want to edit the save data. Only effective when decrypting USR save files. \n");
-		//printf("-p	            : Preserves body sub keys in header. All body sub keys will be set to zero by default. Only effective when decrypting.\n");
-		printf("-sid [SteamID3] : Transfers a encrypted save file to a given Steam ID.\n");
-		printf("\n\nPress Enter To Exit...\n");
-		std::cin.ignore();
-		return 0;
-	}
 
 	SaveEditor* se;
 	std::string file_prefix = "decr_";
