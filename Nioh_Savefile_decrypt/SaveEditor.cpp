@@ -82,18 +82,16 @@ void SaveEditor::transfer_to_epic_account(std::string& EpicID) {
 	}
 }
 
-void SaveEditor::set_target_is_epic(bool is_epic) {
-	target_is_epic = is_epic;
-}
 
 void SaveEditor::store_save_file(std::string& file_path, std::string prefix) {
-	// 1. If we are targeting Epic, we apply the fix to the encrypted buffer
-	// BEFORE calling the IO save function.
-	if (target_is_epic) {
-		// Offset 0x10
-		*reinterpret_cast<unsigned int*>(savedata_encr + 0x10) = 0x78CD3B0B;
-	}
-
-	// 2. Call your existing IO function
 	io::save_decrypted_savefile(file_path, savedata_clear, CryptoState::get_file_size(), prefix);
+}
+
+void SaveEditor::apply_epic_header_fix() {
+	if (is_encrypted()) {
+		int header_offset = 0x10;
+	// We write the 4-byte hex value 0x78CD3B0B 
+	// (Note: Hex is written in reverse/Little Endian in memory: 0B 3B CD 78)
+	*reinterpret_cast<unsigned int*>(savedata_clear + header_offset) = 0x78CD3B0B;
+	}
 }

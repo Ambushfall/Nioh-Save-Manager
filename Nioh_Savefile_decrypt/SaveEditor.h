@@ -10,9 +10,7 @@ private:
 	unsigned char* savedata_clear;
 
 	void load_save_file(std::string& file_path);
-	bool target_is_epic = false; // New flag
 public:
-	void set_target_is_epic(bool is_epic);
 	SaveEditor(std::string& file_path);
 	~SaveEditor();
 
@@ -22,6 +20,6 @@ public:
 	bool is_encrypted();
 	void encrypt();
 	void transfer_to_epic_account(std::string& EpicID);
-	
+	void apply_epic_header_fix();
 };
 

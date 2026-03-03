@@ -188,10 +188,10 @@ int main() {
 			// 1. Decrypt locally
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			se = new SaveEditor(source_file);
-			se->set_target_is_epic(true);
 			se->set_disable_integrity_check_flags();
 			se->transfer_to_epic_account(eid);
 			se->encrypt();
+			se->apply_epic_header_fix();
 			se->store_save_file(std::string("SAVEDATA.BIN"), "");
 
 			if (fs::exists("SAVEDATA.BIN")) {
