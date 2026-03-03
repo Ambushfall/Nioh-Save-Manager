@@ -180,6 +180,7 @@ int main() {
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			se = new SaveEditor(source_file);
 			se->set_disable_integrity_check_flags();
+			se->encrypt();
 			se->store_save_file(std::string("SAVEDATA.BIN"), "");
 
 			// 2. Patch Epic ID at 0x80 locally
