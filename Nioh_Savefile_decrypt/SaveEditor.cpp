@@ -90,8 +90,8 @@ void SaveEditor::store_save_file(std::string& file_path, std::string prefix) {
 void SaveEditor::apply_epic_header_fix() {
 	if (is_encrypted()) {
 		int header_offset = 0x10;
-	// We write the 4-byte hex value 0x78CD3B0B 
-	// (Note: Hex is written in reverse/Little Endian in memory: 0B 3B CD 78)
-	*reinterpret_cast<unsigned int*>(savedata_clear + header_offset) = 0x78CD3B0B;
+		// We write the 4-byte hex value 0x78CD3B0B 
+		// (Note: Hex is written in reverse/Little Endian in memory: 0B 3B CD 78)
+		*reinterpret_cast<unsigned int*>(savedata_clear + header_offset) = 0x78CD3B0B;
 	}
 }
