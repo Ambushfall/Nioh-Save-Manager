@@ -47,10 +47,6 @@ void SaveEditor::encrypt() {
 	cs.crypt(savedata_encr, savedata_clear);
 }
 
-void SaveEditor::store_save_file(std::string& file_path, std::string prefix) {
-	io::save_decrypted_savefile(file_path, savedata_clear, CryptoState::get_file_size(), prefix);
-}
-
 void SaveEditor::transfer_to_steam_account(int& SteamID3) {
 	int steamID_offset = 0x10;
 	*reinterpret_cast<int*>(savedata_clear + steamID_offset) = SteamID3;
@@ -70,4 +66,34 @@ void SaveEditor::set_disable_integrity_check_flags() {
 
 bool SaveEditor::is_encrypted() {
 	return cs.is_encrypted(savedata_clear);
+}
+
+void SaveEditor::transfer_to_epic_account(std::string& EpicID) {
+	if (!is_encrypted()) {
+		// Offset 0x80 as used in your fstream logic
+		int epicID_offset = 0x80;
+
+		// Clear the destination 32 bytes first to ensure no leftover data
+		memset(savedata_clear + epicID_offset, 0, 32);
+
+		// Copy the ID into the decrypted buffer
+		// We use std::min to ensure we don't overflow the 32-byte limit
+		memcpy(savedata_clear + epicID_offset, EpicID.c_str(), std::min(EpicID.length(), (size_t)32));
+	}
+}
+
+void SaveEditor::set_target_is_epic(bool is_epic) {
+	target_is_epic = is_epic;
+}
+
+void SaveEditor::store_save_file(std::string& file_path, std::string prefix) {
+	// 1. If we are targeting Epic, we apply the fix to the encrypted buffer
+	// BEFORE calling the IO save function.
+	if (target_is_epic) {
+		// Offset 0x10
+		*reinterpret_cast<unsigned int*>(savedata_encr + 0x10) = 0x78CD3B0B;
+	}
+
+	// 2. Call your existing IO function
+	io::save_decrypted_savefile(file_path, savedata_clear, CryptoState::get_file_size(), prefix);
 }

@@ -188,36 +188,12 @@ int main() {
 			// 1. Decrypt locally
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			se = new SaveEditor(source_file);
+			se->set_target_is_epic(true);
 			se->set_disable_integrity_check_flags();
-			//se->encrypt();
+			se->transfer_to_epic_account(eid);
+			se->encrypt();
 			se->store_save_file(std::string("SAVEDATA.BIN"), "");
 
-			// 2. Patch Epic ID at 0x80 locally
-			std::fstream f("SAVEDATA.BIN", std::ios::in | std::ios::out | std::ios::binary);
-			if (f.is_open()) {
-				f.seekp(0x80);
-				char buffer[32] = { 0 };
-				memcpy(buffer, eid.c_str(), std::min(eid.length(), (size_t)31));
-				f.write(buffer, 32);
-				f.close();
-			}
-
-			// 3. Re-encrypt locally
-			SaveEditor* senc;
-			senc = new SaveEditor(std::string("SAVEDATA.BIN"));
-			senc->encrypt();
-			senc->store_save_file(std::string("SAVEDATA.BIN"), "");
-
-			// 4. Patch Header at 0x10 locally
-			f.open("SAVEDATA.BIN", std::ios::in | std::ios::out | std::ios::binary);
-			if (f.is_open()) {
-				f.seekp(0x10);
-				unsigned char header_fix[] = { 0x0B, 0x3B, 0xCD, 0x78 };
-				f.write(reinterpret_cast<char*>(header_fix), 4);
-				f.close();
-			}
-
-			// 5. Move to final destination
 			if (fs::exists("SAVEDATA.BIN")) {
 				fs::rename("SAVEDATA.BIN", final_dir / "SAVEDATA.BIN");
 				printf("Success! Migrated to: %s\n", folder_name);
