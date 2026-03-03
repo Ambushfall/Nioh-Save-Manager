@@ -136,10 +136,19 @@ int main() {
 			// 3. Process: Decrypt Epic -> Set SteamID -> Save to Steam
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			se = new SaveEditor(source_file);
+
+			if (se->is_encrypted()) {
+				printf("-cs can only be used on encrypted save files \n\nPress Enter To Exit...\n");
+				std::cin.ignore();
+				return 1;
+			}
+			printf("Disabled integrity checks.\n");
 			se->set_disable_integrity_check_flags();
 
 			int steam_id_int = std::stoi(sid); // Fix for E0461
 			se->transfer_to_steam_account(steam_id_int);
+			se->encrypt();
+			se->store_save_file(std::string("SAVEDATA.BIN"));
 
 			if (fs::exists("SAVEDATA.BIN")) {
                 fs::rename("SAVEDATA.BIN", final_path / "SAVEDATA.BIN");
@@ -180,7 +189,7 @@ int main() {
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			se = new SaveEditor(source_file);
 			se->set_disable_integrity_check_flags();
-			se->encrypt();
+			//se->encrypt();
 			se->store_save_file(std::string("SAVEDATA.BIN"), "");
 
 			// 2. Patch Epic ID at 0x80 locally
@@ -194,9 +203,10 @@ int main() {
 			}
 
 			// 3. Re-encrypt locally
-			se = new SaveEditor(std::string("SAVEDATA.BIN"));
-			se->encrypt();
-			se->store_save_file(std::string("SAVEDATA.BIN"), "");
+			SaveEditor* senc;
+			senc = new SaveEditor(std::string("SAVEDATA.BIN"));
+			senc->encrypt();
+			senc->store_save_file(std::string("SAVEDATA.BIN"), "");
 
 			// 4. Patch Header at 0x10 locally
 			f.open("SAVEDATA.BIN", std::ios::in | std::ios::out | std::ios::binary);
