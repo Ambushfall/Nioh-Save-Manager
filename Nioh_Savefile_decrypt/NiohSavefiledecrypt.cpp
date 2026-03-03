@@ -129,7 +129,7 @@ int main() {
 
 			char folder_name[16];
 			sprintf_s(folder_name, "SAVEDATA%02d", max_idx + 1);
-			fs::path final_path = dst_root / folder_name / "SAVEDATA.BIN";
+			fs::path final_path = dst_root / folder_name;
 			fs::create_directories(dst_root / folder_name);
 
 			// 3. Process: Decrypt Epic -> Set SteamID -> Save to Steam
@@ -140,8 +140,12 @@ int main() {
 			int steam_id_int = std::stoi(sid); // Fix for E0461
 			se.transfer_to_steam_account(steam_id_int);
 
-			se.store_save_file(final_path.string(), "");
-			printf("Success! Migrated to Steam folder: %s\n", folder_name);
+			if (fs::exists("SAVEDATA.BIN")) {
+                fs::rename("SAVEDATA.BIN", final_path / "SAVEDATA.BIN");
+                printf("Success! Migrated to: %s\n", folder_name);
+            } else {
+                printf("Error: Failed to generate SAVEDATA.BIN locally.\n");
+            }
 			break;
 		}
 
@@ -168,37 +172,44 @@ int main() {
 
 			char folder_name[16];
 			sprintf_s(folder_name, "SAVEDATA%02d", max_idx + 1);
-			fs::path final_path = dst_root / folder_name / "SAVEDATA.BIN";
-			fs::create_directories(dst_root / folder_name);
+			fs::path final_dir = dst_root / folder_name;
+			fs::create_directories(final_dir);
 
-			// 3. Process: Decrypt -> Patch Epic ID -> Re-encrypt -> Patch Header
+			// 1. Decrypt locally
 			std::string source_file = (it->folder_path / "SAVEDATA.BIN").string();
 			SaveEditor se(source_file);
 			se.set_disable_integrity_check_flags();
-			se.store_save_file(std::string("temp.bin"), "");
+			se.store_save_file(std::string("SAVEDATA.BIN"), "");
 
-			std::fstream f("temp.bin", std::ios::in | std::ios::out | std::ios::binary);
+			// 2. Patch Epic ID at 0x80 locally
+			std::fstream f("SAVEDATA.BIN", std::ios::in | std::ios::out | std::ios::binary);
 			if (f.is_open()) {
 				f.seekp(0x80);
-				char buf[32] = { 0 };
-				memcpy(buf, eid.c_str(), std::min(eid.length(), (size_t)31));
-				f.write(buf, 32);
+				char buffer[32] = { 0 };
+				memcpy(buffer, eid.c_str(), std::min(eid.length(), (size_t)31));
+				f.write(buffer, 32);
 				f.close();
 			}
 
-			SaveEditor se_enc(std::string("temp.bin"));
+			// 3. Re-encrypt locally
+			SaveEditor se_enc(std::string("SAVEDATA.BIN"));
 			se_enc.encrypt();
-			se_enc.store_save_file(final_path.string(), "");
+			se_enc.store_save_file(std::string("SAVEDATA.BIN"), "");
 
-			std::fstream f2(final_path, std::ios::in | std::ios::out | std::ios::binary);
-			if (f2.is_open()) {
-				f2.seekp(0x10);
-				unsigned char fix[] = { 0x0B, 0x3B, 0xCD, 0x78 };
-				f2.write((char*)fix, 4);
-				f2.close();
+			// 4. Patch Header at 0x10 locally
+			f.open("SAVEDATA.BIN", std::ios::in | std::ios::out | std::ios::binary);
+			if (f.is_open()) {
+				f.seekp(0x10);
+				unsigned char header_fix[] = { 0x0B, 0x3B, 0xCD, 0x78 };
+				f.write(reinterpret_cast<char*>(header_fix), 4);
+				f.close();
 			}
-			fs::remove("temp.bin");
-			printf("Success! Migrated to Epic folder: %s\n", folder_name);
+
+			// 5. Move to final destination
+			if (fs::exists("SAVEDATA.BIN")) {
+				fs::rename("SAVEDATA.BIN", final_dir / "SAVEDATA.BIN");
+				printf("Success! Migrated to: %s\n", folder_name);
+			}
 			break;
 		}
 		}
