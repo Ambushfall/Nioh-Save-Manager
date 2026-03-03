@@ -1,25 +1,23 @@
-# Nioh Savedata Encryption/Decryption Tool
+# Nioh Platform Save Manager
 
-This tool allows the decryption and encryption of Nioh(Steam) user and system save files. Some basic save file editing features such as the transfer of save files to other steam accounts are also provided. You can find the latest release version [here](https://github.com/pawREP/Nioh-Savedata-Decryption-Tool/releases/latest).
+This tool allows someone to manage their own saves for their Nioh game on Steam and Epic.
 
 ### How to use:
 
-Use `-h` for a full list of cmd arguments.
+Launch and select which way to move the save file, select which save file, press enter to continue and it will make changes to the save so that it gets loaded by the other platform, without you having to do anything.
 
-**De-/Encryption:**
+### What this is not:
+- Steam save importer (It technically can import someone's save by adding it manually to the folder for your steam user, migrating it to epic, then migrating it back to steam)
+- Save backup manager (it does nothing else except adding an additional folder with a new index to the destination, as such there is no backing up done by the program)
 
-Files are encrypted and decrypted by dragging them onto the exe or equivalently by passing the file path as the first argument when using the tool in the command line. Whether encryption or decryption is performed is automatically determined based on the first 4 bytes of the input file. Decrypted save files always start with `4E 49 4F 48`.
 
-**Transfering save files to new steam accounts:**
+### Who is this for:
+- People that don't want to bother with hex editors and just want to move their save from one platform to another in case they want to play with a different playerbase and the same items/save.
 
-Transfering save files between steam accounts is possible with the command line argument `-sid [SteamID3]`. You can look up your SteamID3 at [steamid.io](https://steamid.io/).
 
-Example: `.\Nioh_Savefile_Decrypt.exe -i SOMEONES_SAVEDATA.BIN -sid 123456789 -o SAVEDATA.BIN`
-
-**Disabling integrity checks:**
-
-Parts of the save file body are protected via a checksum. I haven't had the time to reverse the whole algorithm yet as it is rather lengthy. Fortunately there are a bunch of flags in the save file that can be used to completely disable the integrity check. Use `-cs` to disable integrity checks. I haven't tested it extensively but I was able to change for example the current level and play time without any checksum issues after using `-cs`.
-
+### Credits:
+This is a fork of an amazing tool developed by PawRep for Nioh, I simply rewrote it from a CLI with input flags to a manager that scans for input and automates some save file hex editing shenanigans for you.
+All credits go to the original creator, I just made a tool to simplify usage, and take no credit for his work.
 
 ## Cipher overview:
 
