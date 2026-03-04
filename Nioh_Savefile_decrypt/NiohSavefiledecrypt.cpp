@@ -87,8 +87,13 @@ MigrationMode get_user_choice() {
 }
 
 // --- Main Migration Logic ---
-
+void clear_screen() {
+	// CSI[2J clears the entire screen
+	// CSI[1;1H moves the cursor to the top-left corner
+	std::cout << "\x1b[2J\x1b[1;1H" << std::flush;
+}
 int main() {
+	clear_screen();
 	printf("Nioh Save Migration Tool\n========================\n");
 
 	std::string base = get_base_path();
@@ -204,7 +209,6 @@ int main() {
 	}
 	catch (const std::exception& e) { printf("\nError: %s\n", e.what()); }
 
-	printf("\nPress Enter to exit...");
-	std::cin.ignore(); std::cin.get();
-	return 0;
+	main();
+	//return 0;
 }

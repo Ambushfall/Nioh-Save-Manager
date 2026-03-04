@@ -70,15 +70,9 @@ bool SaveEditor::is_encrypted() {
 
 void SaveEditor::transfer_to_epic_account(std::string& EpicID) {
 	if (!is_encrypted()) {
-		// Offset 0x80 as used in your fstream logic
 		int epicID_offset = 0x80;
-
-		// Clear the destination 32 bytes first to ensure no leftover data
 		memset(savedata_clear + epicID_offset, 0, 32);
-
-		// Copy the ID into the decrypted buffer
-		// We use std::min to ensure we don't overflow the 32-byte limit
-		memcpy(savedata_clear + epicID_offset, EpicID.c_str(), std::min(EpicID.length(), (size_t)32));
+		memcpy(savedata_clear + epicID_offset, EpicID.c_str(), (size_t)32);
 	}
 }
 
@@ -90,7 +84,6 @@ void SaveEditor::store_save_file(std::string& file_path, std::string prefix) {
 void SaveEditor::apply_epic_header_fix() {
 	if (is_encrypted()) {
 		int header_offset = 0x10;
-		// We write the 4-byte hex value 0x78CD3B0B 
 		// (Note: Hex is written in reverse/Little Endian in memory: 0B 3B CD 78)
 		*reinterpret_cast<unsigned int*>(savedata_clear + header_offset) = 0x78CD3B0B;
 	}
